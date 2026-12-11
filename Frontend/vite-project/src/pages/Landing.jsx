@@ -5,7 +5,7 @@ import TextField from "@mui/material/TextField";
 import VideocamOutlinedIcon from "@mui/icons-material/VideocamOutlined";
 import ScreenShareOutlinedIcon from "@mui/icons-material/ScreenShareOutlined";
 import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
-import HistoryIcon from "@mui/icons-material/History";
+import BackHandOutlinedIcon from "@mui/icons-material/BackHandOutlined";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import Brand from "../components/Brand";
 import { useAuth } from "../context/auth";
@@ -33,9 +33,9 @@ const FEATURES = [
     text: "Drop a link or a quick note next to the conversation without interrupting it.",
   },
   {
-    icon: <HistoryIcon />,
-    title: "Meeting history",
-    text: "Every room you join with an account is saved, so codes are never lost.",
+    icon: <BackHandOutlinedIcon />,
+    title: "Hands and reactions",
+    text: "Raise a hand to speak next or send a quick reaction without unmuting.",
   },
 ];
 
@@ -213,7 +213,7 @@ export default function Landing() {
           </li>
           <li className={styles.step}>
             <h3>Share and talk</h3>
-            <p>Send the code to the others. They join from any modern browser.</p>
+            <p>Copy the invite link for the others. They join from any modern browser.</p>
           </li>
         </ol>
       </section>

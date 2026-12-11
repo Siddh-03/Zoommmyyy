@@ -1,4 +1,5 @@
 import MicOffIcon from "@mui/icons-material/MicOff";
+import BackHandIcon from "@mui/icons-material/BackHand";
 import StreamVideo from "./StreamVideo";
 import { avatarColor, initialsOf } from "../../utils/person";
 import styles from "../../styles/VideoComponent.module.css";
@@ -24,6 +25,8 @@ export default function Tile({
   audioOn,
   videoOn,
   screenOn = false,
+  handRaised = false,
+  reactions = [],
   connectionState,
   className = "",
 }) {
@@ -41,6 +44,7 @@ export default function Tile({
     showVideo ? "" : styles.tileNoVideo,
     screenOn ? styles.tileContain : "",
     self && !screenOn ? styles.mirrored : "",
+    handRaised ? styles.tileHand : "",
     className,
   ]
     .filter(Boolean)
@@ -61,6 +65,21 @@ export default function Tile({
         </div>
       )}
       {status && <span className={styles.tileStatus}>{status}</span>}
+      {handRaised && (
+        <span className={styles.handBadge}>
+          <BackHandIcon fontSize="inherit" />
+          Hand raised
+        </span>
+      )}
+      {reactions.length > 0 && (
+        <div className={styles.reactions} aria-hidden="true">
+          {reactions.map((reaction) => (
+            <span key={reaction.id} className={styles.reaction}>
+              {reaction.emoji}
+            </span>
+          ))}
+        </div>
+      )}
       <div className={styles.nameTag}>
         {audioOn === false && (
           <MicOffIcon titleAccess="Microphone off" fontSize="inherit" />

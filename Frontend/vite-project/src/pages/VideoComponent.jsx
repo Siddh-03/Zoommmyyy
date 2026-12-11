@@ -1,16 +1,22 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
 import Snackbar from "@mui/material/Snackbar";
+import Tooltip from "@mui/material/Tooltip";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
+import LinkIcon from "@mui/icons-material/Link";
 import { BrandMark } from "../components/Brand";
+import CallTimer from "../components/meeting/CallTimer";
 import ChatPanel from "../components/meeting/ChatPanel";
 import ControlBar from "../components/meeting/ControlBar";
 import Lobby from "../components/meeting/Lobby";
+import PeoplePanel from "../components/meeting/PeoplePanel";
 import Tile from "../components/meeting/Tile";
 import { useAuth } from "../context/auth";
 import useMeetingRoom from "../hooks/useMeetingRoom";
+import { shareInvite } from "../utils/invite";
 import styles from "../styles/VideoComponent.module.css";
 
 const columnsFor = (count, narrow) => {
@@ -21,14 +27,20 @@ const columnsFor = (count, narrow) => {
   return 4;
 };
 
+const isTypingTarget = (target) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable ||
+    ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+
 function MeetingRoom({ roomId }) {
   const navigate = useNavigate();
   const { user, addToHistory } = useAuth();
   const room = useMeetingRoom(roomId);
   const narrow = useMediaQuery("(max-width:700px)");
 
-  const [chatOpen, setChatOpen] = useState(false);
+  const [panel, setPanel] = useState(null); // null | "chat" | "people"
   const [seenCount, setSeenCount] = useState(0);
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     const previousTitle = document.title;
@@ -38,14 +50,55 @@ function MeetingRoom({ roomId }) {
     };
   }, [roomId]);
 
+  const chatOpen = panel === "chat";
+  const messageCount = room.messages.length;
   const unread = chatOpen
     ? 0
     : room.messages.slice(seenCount).filter((message) => !message.mine).length;
 
-  const toggleChat = () => {
-    setSeenCount(room.messages.length);
-    setChatOpen((open) => !open);
-  };
+  const togglePanel = useCallback(
+    (name) => {
+      // Opening or leaving the chat marks everything so far as read.
+      setSeenCount(messageCount);
+      setPanel((current) => (current === name ? null : name));
+    },
+    [messageCount]
+  );
+
+  const handleInvite = useCallback(async () => {
+    const result = await shareInvite(roomId);
+    if (result === "copied") setNotice("Invite link copied");
+    if (result === "failed") {
+      setNotice("Could not copy the link. Share the meeting code instead.");
+    }
+  }, [roomId]);
+
+  // Keyboard shortcuts, active once the call is joined and never while typing.
+  const shortcutsRef = useRef({});
+  useEffect(() => {
+    shortcutsRef.current = {
+      m: room.toggleAudio,
+      v: room.toggleVideo,
+      h: room.toggleHand,
+      c: () => togglePanel("chat"),
+      p: () => togglePanel("people"),
+    };
+  });
+  const inCall = room.phase === "joined";
+  useEffect(() => {
+    if (!inCall) return undefined;
+    const onKeyDown = (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+      if (isTypingTarget(event.target)) return;
+      const action = shortcutsRef.current[event.key.toLowerCase()];
+      if (action) {
+        event.preventDefault();
+        action();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [inCall]);
 
   const handleJoin = (name) => {
     room.join(name);
@@ -59,17 +112,34 @@ function MeetingRoom({ roomId }) {
     navigate(user ? "/home" : "/");
   };
 
-  if (room.phase === "lobby") {
+  const noticeBar = (
+    <Snackbar
+      open={Boolean(notice)}
+      autoHideDuration={3000}
+      onClose={() => setNotice("")}
+      anchorOrigin={{ vertical: "top", horizontal: "center" }}
+      message={notice}
+    />
+  );
+
+  if (!inCall) {
     return (
-      <Lobby
-        roomId={roomId}
-        room={room}
-        defaultName={user?.name}
-        isGuest={!user}
-        onJoin={handleJoin}
-      />
+      <>
+        <Lobby
+          roomId={roomId}
+          room={room}
+          defaultName={user?.name}
+          isGuest={!user}
+          onJoin={handleJoin}
+          onInvite={handleInvite}
+        />
+        {noticeBar}
+      </>
     );
   }
+
+  const reactionsFrom = (id) =>
+    room.reactions.filter((reaction) => reaction.from === id);
 
   const selfTile = {
     id: "self",
@@ -79,8 +149,13 @@ function MeetingRoom({ roomId }) {
     audioOn: room.audioOn,
     videoOn: room.videoOn,
     screenOn: room.screenOn,
+    handRaised: room.handRaised,
+    reactions: reactionsFrom("self"),
   };
-  const peerTiles = room.peers;
+  const peerTiles = room.peers.map((peer) => ({
+    ...peer,
+    reactions: reactionsFrom(peer.id),
+  }));
   const everyone = [...peerTiles, selfTile];
   const total = everyone.length;
 
@@ -127,6 +202,7 @@ function MeetingRoom({ roomId }) {
   }
 
   const connected = room.connection === "connected";
+  const peopleOpen = panel === "people";
 
   return (
     <div className={styles.room}>
@@ -136,6 +212,7 @@ function MeetingRoom({ roomId }) {
           <span className={styles.roomCode} title="Meeting code">
             {roomId}
           </span>
+          <CallTimer since={room.joinedAt} className={styles.timer} />
         </div>
         <div className={styles.topMeta}>
           {!connected && (
@@ -149,13 +226,32 @@ function MeetingRoom({ roomId }) {
                 : "Connecting…"}
             </span>
           )}
-          <span
-            className={styles.chip}
-            aria-label={`${total} ${total === 1 ? "person" : "people"} in the call`}
-          >
-            <PeopleAltOutlinedIcon fontSize="small" />
-            {total}
-          </span>
+          <Tooltip title="Copy invite link">
+            <button
+              type="button"
+              className={`${styles.chip} ${styles.chipButton} ${styles.hideOnPhone}`}
+              onClick={handleInvite}
+            >
+              <LinkIcon fontSize="small" />
+              Invite
+            </button>
+          </Tooltip>
+          <Tooltip title={peopleOpen ? "Hide participants" : "Show participants"}>
+            <button
+              type="button"
+              className={`${styles.chip} ${styles.chipButton} ${
+                peopleOpen ? styles.chipActive : ""
+              }`}
+              onClick={() => togglePanel("people")}
+              aria-pressed={peopleOpen}
+              aria-label={`${total} ${
+                total === 1 ? "person" : "people"
+              } in the call`}
+            >
+              <PeopleAltOutlinedIcon fontSize="small" />
+              {total}
+            </button>
+          </Tooltip>
         </div>
       </header>
 
@@ -168,6 +264,16 @@ function MeetingRoom({ roomId }) {
               <span>
                 Share the code <code>{roomId}</code> so others can join.
               </span>
+              <div className={styles.aloneAction}>
+                <Button
+                  size="small"
+                  variant="contained"
+                  startIcon={<LinkIcon />}
+                  onClick={handleInvite}
+                >
+                  Copy invite link
+                </Button>
+              </div>
             </div>
           )}
         </main>
@@ -176,8 +282,15 @@ function MeetingRoom({ roomId }) {
           <ChatPanel
             messages={room.messages}
             onSend={room.sendMessage}
-            onClose={toggleChat}
+            onClose={() => togglePanel("chat")}
             connected={connected}
+          />
+        )}
+        {peopleOpen && (
+          <PeoplePanel
+            people={everyone}
+            onClose={() => togglePanel("people")}
+            onInvite={handleInvite}
           />
         )}
       </div>
@@ -185,9 +298,10 @@ function MeetingRoom({ roomId }) {
       <footer className={styles.controls}>
         <ControlBar
           room={room}
-          chatOpen={chatOpen}
+          panel={panel}
           unread={unread}
-          onToggleChat={toggleChat}
+          onTogglePanel={togglePanel}
+          onInvite={handleInvite}
           onLeave={handleLeave}
           compact={narrow}
         />
@@ -209,6 +323,7 @@ function MeetingRoom({ roomId }) {
           {room.mediaError}
         </Alert>
       </Snackbar>
+      {noticeBar}
     </div>
   );
 }

@@ -8,6 +8,10 @@ const RTC_CONFIG = {
 const MAX_NAME_LENGTH = 60;
 const MAX_MESSAGE_LENGTH = 2000;
 
+export const REACTIONS = ["👍", "👏", "❤️", "😂", "😮", "🎉"];
+const REACTION_LIFETIME_MS = 4000;
+const MAX_ACTIVE_REACTIONS_PER_PERSON = 4;
+
 export const initialMeetingState = {
   phase: "lobby", // "lobby" | "joined"
   connection: "idle", // "idle" | "connecting" | "connected" | "reconnecting"
@@ -16,12 +20,15 @@ export const initialMeetingState = {
   audioOn: false,
   videoOn: false,
   screenOn: false,
+  handRaised: false,
   canShareScreen: false,
   mediaError: "",
   name: "",
   selfId: "",
+  joinedAt: null, // timestamp of the moment this client entered the call
   peers: [],
   messages: [],
+  reactions: [], // { id, from: peer id or "self", emoji }
 };
 
 const describeMediaError = (error, device) => {
@@ -54,7 +61,8 @@ const stopTrack = (track) => {
  * Signalling uses the server's "signal" relay with three message shapes:
  *   { sdp }  session descriptions
  *   { ice }  ICE candidates
- *   { meta } display name and microphone / camera state of the sender
+ *   { meta } display name, microphone / camera state and raised hand
+ *   { reaction } a short-lived emoji reaction
  */
 export class MeetingClient {
   constructor(roomId, onChange) {
@@ -73,6 +81,8 @@ export class MeetingClient {
     this.resumeCameraAfterShare = false;
     this.busy = { audio: false, video: false, screen: false };
     this.messageCounter = 0;
+    this.reactionCounter = 0;
+    this.reactionTimers = new Set();
   }
 
   setState(patch) {
@@ -316,7 +326,11 @@ export class MeetingClient {
       // After a reconnect this client has a new id, so every old peer
       // connection is stale and gets rebuilt from the fresh user list.
       this.closeAllPeers();
-      this.setState({ connection: "connected", selfId: socket.id });
+      this.setState({
+        connection: "connected",
+        selfId: socket.id,
+        joinedAt: this.state.joinedAt ?? Date.now(),
+      });
       socket.emit("join-call", this.roomId);
     });
 
@@ -354,8 +368,8 @@ export class MeetingClient {
   }
 
   currentMeta() {
-    const { name, audioOn, videoOn, screenOn } = this.state;
-    return { name, audioOn, videoOn, screenOn };
+    const { name, audioOn, videoOn, screenOn, handRaised } = this.state;
+    return { name, audioOn, videoOn, screenOn, handRaised };
   }
 
   broadcastMeta() {
@@ -481,14 +495,20 @@ export class MeetingClient {
 
     if (message.meta) {
       if (!entry) return;
-      const { name, audioOn, videoOn, screenOn } = message.meta;
+      const { name, audioOn, videoOn, screenOn, handRaised } = message.meta;
       entry.meta = {
         name: String(name ?? "").slice(0, MAX_NAME_LENGTH),
         audioOn: Boolean(audioOn),
         videoOn: Boolean(videoOn),
         screenOn: Boolean(screenOn),
+        handRaised: Boolean(handRaised),
       };
       this.publishPeers();
+      return;
+    }
+
+    if (message.reaction) {
+      if (entry) this.addReaction(fromId, message.reaction);
       return;
     }
 
@@ -580,9 +600,46 @@ export class MeetingClient {
         audioOn: entry.meta ? entry.meta.audioOn : null,
         videoOn: entry.meta ? entry.meta.videoOn : null,
         screenOn: entry.meta ? entry.meta.screenOn : false,
+        handRaised: entry.meta ? entry.meta.handRaised : false,
         connectionState: entry.pc.connectionState,
       })),
     });
+  }
+
+  // ---------------------------------------------------- hand and reactions
+
+  toggleHand() {
+    if (this.destroyed) return;
+    this.setState({ handRaised: !this.state.handRaised });
+    this.broadcastMeta();
+  }
+
+  sendReaction(emoji) {
+    if (this.destroyed || !REACTIONS.includes(emoji)) return;
+    for (const id of this.peers.keys()) {
+      this.sendSignal(id, { reaction: emoji });
+    }
+    this.addReaction("self", emoji);
+  }
+
+  addReaction(from, emoji) {
+    if (!REACTIONS.includes(emoji)) return;
+    const active = this.state.reactions.filter((item) => item.from === from);
+    if (active.length >= MAX_ACTIVE_REACTIONS_PER_PERSON) return;
+
+    this.reactionCounter += 1;
+    const id = this.reactionCounter;
+    this.setState({
+      reactions: [...this.state.reactions, { id, from, emoji }],
+    });
+
+    const timer = setTimeout(() => {
+      this.reactionTimers.delete(timer);
+      this.setState({
+        reactions: this.state.reactions.filter((item) => item.id !== id),
+      });
+    }, REACTION_LIFETIME_MS);
+    this.reactionTimers.add(timer);
   }
 
   // ------------------------------------------------------------------ chat
@@ -629,6 +686,8 @@ export class MeetingClient {
     }
     for (const entry of this.peers.values()) this.closePeer(entry);
     this.peers.clear();
+    for (const timer of this.reactionTimers) clearTimeout(timer);
+    this.reactionTimers.clear();
 
     stopTrack(this.micTrack);
     stopTrack(this.cameraTrack);

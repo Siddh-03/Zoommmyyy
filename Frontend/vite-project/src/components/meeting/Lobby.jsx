@@ -7,13 +7,21 @@ import MicIcon from "@mui/icons-material/Mic";
 import MicOffIcon from "@mui/icons-material/MicOff";
 import VideocamIcon from "@mui/icons-material/Videocam";
 import VideocamOffIcon from "@mui/icons-material/VideocamOff";
+import LinkIcon from "@mui/icons-material/Link";
 import Brand from "../Brand";
 import ControlButton from "./ControlButton";
 import StreamVideo from "./StreamVideo";
 import styles from "../../styles/VideoComponent.module.css";
 
 // Pre-join screen: check camera and microphone, pick a name, then enter.
-export default function Lobby({ roomId, room, defaultName, isGuest, onJoin }) {
+export default function Lobby({
+  roomId,
+  room,
+  defaultName,
+  isGuest,
+  onJoin,
+  onInvite,
+}) {
   const [name, setName] = useState("");
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState("");
@@ -94,9 +102,21 @@ export default function Lobby({ roomId, room, defaultName, isGuest, onJoin }) {
         <form className={styles.lobbyForm} onSubmit={submit} noValidate>
           <p className={styles.lobbyEyebrow}>Ready to join?</p>
           <h1 className={styles.lobbyTitle}>Check how you look and sound</h1>
-          <span className={styles.lobbyCode} title="Meeting code">
-            {roomId}
-          </span>
+          <div className={styles.lobbyCodeRow}>
+            <span className={styles.lobbyCode} title="Meeting code">
+              {roomId}
+            </span>
+            <Button
+              type="button"
+              size="small"
+              color="inherit"
+              startIcon={<LinkIcon />}
+              onClick={onInvite}
+              sx={{ color: "text.secondary" }}
+            >
+              Copy invite link
+            </Button>
+          </div>
 
           <TextField
             id="lobby-name"
