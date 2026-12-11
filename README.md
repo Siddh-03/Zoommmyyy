@@ -9,12 +9,18 @@ A full-stack video conferencing application that runs entirely in the browser. S
 ## 📋 Features
 
 - 🎥 **Video and audio calls** - Peer-to-peer WebRTC calls between browsers, nothing to install
+- ⚡ **Instant meetings** - Start a room in one click and share its invite link
 - 🚪 **Lobby** - Camera preview and microphone / camera switches before you join
 - 🖥️ **Screen sharing** - The shared screen takes the stage, your microphone stays on
 - 💬 **In-call chat** - Side panel with unread badge
+- 🙋 **Raise hand** - Shown on your tile and at the top of the participants list
+- 🎉 **Emoji reactions** - Float over your tile for a few seconds
+- 👥 **Participants panel** - Who is in the call, with microphone, camera and hand state
+- ⏱️ **Meeting timer** - Time you have spent in the call
+- ⌨️ **Keyboard shortcuts** - `M` microphone, `V` camera, `H` hand, `C` chat, `P` participants
 - 🧑‍🤝‍🧑 **Adaptive layout** - One-to-one view, grid for groups, spotlight while someone presents
 - 🔐 **Accounts** - Register, sign in and stay signed in
-- 🕘 **Meeting history** - Every room you join while signed in is saved
+- 🕘 **Meeting history** - Every room you join while signed in is saved; rejoin, copy the invite link, remove entries or clear the list
 - 👤 **Guest access** - Anyone with a code or link can join without an account
 - 📱 **Responsive** - Works on desktop and phones
 
@@ -149,6 +155,8 @@ Base path: `/api/v1/users`
 | `GET` | `/me` | Bearer | Current user for a stored token |
 | `POST` | `/add_to_activity` | Bearer | Save a meeting code to the history (`meetingCode`) |
 | `GET` | `/get_all_activity` | Bearer | Meeting history, newest first |
+| `DELETE` | `/activity/:id` | Bearer | Remove one entry from the history |
+| `DELETE` | `/activity` | Bearer | Clear the whole history |
 
 `GET /health` returns `{ "status": "ok" }`.
 
@@ -160,7 +168,7 @@ Base path: `/api/v1/users`
 | `all-users` | server → client | `socketId[]` | People already in the room |
 | `user-joined` | server → room | `socketId` | Someone entered |
 | `user-left` | server → room | `socketId` | Someone left |
-| `signal` | both | `toId / fromId, message` | WebRTC offers, answers, ICE candidates and participant state |
+| `signal` | both | `toId / fromId, message` | WebRTC offers, answers, ICE candidates, participant state (name, microphone, camera, raised hand) and reactions |
 | `chat-message` | both | `text, sender, roomId / socketId` | Chat |
 
 ## 🔧 Available Scripts
@@ -193,6 +201,7 @@ Notes:
 - Calls are a peer-to-peer mesh, so they work best for small groups.
 - Only a public STUN server is configured. Participants behind strict firewalls may need a TURN server to connect.
 - Chat messages are not stored and disappear when the call ends.
+- The meeting timer counts from the moment you joined, not from when the room was first opened.
 
 ## 🤝 Contributing
 
