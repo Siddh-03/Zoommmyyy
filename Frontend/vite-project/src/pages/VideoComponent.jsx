@@ -1,195 +1,214 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { TextField, Button, IconButton, Badge } from "@mui/material";
-import VideocamIcon from "@mui/icons-material/Videocam";
-import VideocamOffIcon from "@mui/icons-material/VideocamOff";
-import CallEndIcon from "@mui/icons-material/CallEnd";
-import MicIcon from "@mui/icons-material/Mic";
-import MicOffIcon from "@mui/icons-material/MicOff";
-import ScreenShareIcon from "@mui/icons-material/ScreenShare";
-import StopScreenShareIcon from "@mui/icons-material/StopScreenShare";
-import ChatIcon from "@mui/icons-material/Chat";
-import styles from "../styles/VideoComponent.module.css";
+import Alert from "@mui/material/Alert";
+import Snackbar from "@mui/material/Snackbar";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
+import { BrandMark } from "../components/Brand";
+import ChatPanel from "../components/meeting/ChatPanel";
+import ControlBar from "../components/meeting/ControlBar";
+import Lobby from "../components/meeting/Lobby";
+import Tile from "../components/meeting/Tile";
 import { useAuth } from "../context/auth";
 import useMeetingRoom from "../hooks/useMeetingRoom";
+import styles from "../styles/VideoComponent.module.css";
 
-const Video = ({ stream, muted = false, className }) => {
-  const ref = useRef(null);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    if (element.srcObject !== stream) {
-      element.srcObject = stream || null;
-    }
-    if (stream) {
-      element.play().catch(() => {});
-    }
-  }, [stream]);
-  return (
-    <video ref={ref} className={className} autoPlay playsInline muted={muted} />
-  );
+const columnsFor = (count, narrow) => {
+  if (narrow) return count <= 2 ? 1 : 2;
+  if (count <= 1) return 1;
+  if (count <= 4) return 2;
+  if (count <= 9) return 3;
+  return 4;
 };
 
 function MeetingRoom({ roomId }) {
   const navigate = useNavigate();
   const { user, addToHistory } = useAuth();
   const room = useMeetingRoom(roomId);
+  const narrow = useMediaQuery("(max-width:700px)");
 
-  const [username, setUsername] = useState("");
-  const [nameTouched, setNameTouched] = useState(false);
-  const [showChat, setShowChat] = useState(false);
-  const [message, setMessage] = useState("");
+  const [chatOpen, setChatOpen] = useState(false);
   const [seenCount, setSeenCount] = useState(0);
 
-  const displayName = nameTouched ? username : username || user?.name || "";
+  useEffect(() => {
+    const previousTitle = document.title;
+    document.title = `${roomId} · Zoommmyyy`;
+    return () => {
+      document.title = previousTitle;
+    };
+  }, [roomId]);
 
-  const unread = showChat
+  const unread = chatOpen
     ? 0
-    : room.messages.slice(seenCount).filter((msg) => !msg.mine).length;
+    : room.messages.slice(seenCount).filter((message) => !message.mine).length;
 
-  const connect = (event) => {
-    event.preventDefault();
-    const name = displayName.trim();
-    if (!name) return;
+  const toggleChat = () => {
+    setSeenCount(room.messages.length);
+    setChatOpen((open) => !open);
+  };
+
+  const handleJoin = (name) => {
     room.join(name);
     addToHistory(roomId).catch((error) => {
       console.error("Failed to add meeting to history:", error);
     });
   };
 
-  const handleEndCall = () => {
+  const handleLeave = () => {
     room.leave();
     navigate(user ? "/home" : "/");
   };
 
-  const handleChat = () => {
-    setSeenCount(room.messages.length);
-    setShowChat((open) => !open);
-  };
-
-  const sendMessage = (event) => {
-    event.preventDefault();
-    if (room.sendMessage(message)) {
-      setMessage("");
-    }
-  };
-
   if (room.phase === "lobby") {
     return (
-      <form onSubmit={connect} style={{ padding: "1.5rem" }}>
-        <h2>Enter into Lobby</h2>
-        <div style={{ display: "flex", gap: "10px", marginBlock: "1rem" }}>
-          <TextField
-            id="lobby-name"
-            label="Your name"
-            variant="outlined"
-            value={displayName}
-            onChange={(e) => {
-              setNameTouched(true);
-              setUsername(e.target.value);
-            }}
-          />
-          <Button
-            type="submit"
-            variant="contained"
-            disabled={!displayName.trim()}
-          >
-            Connect
-          </Button>
-        </div>
-        {room.mediaError && <p role="alert">{room.mediaError}</p>}
-        <div>
-          <Video stream={room.localStream} muted />
-        </div>
-      </form>
+      <Lobby
+        roomId={roomId}
+        room={room}
+        defaultName={user?.name}
+        isGuest={!user}
+        onJoin={handleJoin}
+      />
     );
   }
 
-  return (
-    <div className={styles.meetVideoContainer}>
-      {showChat && (
-        <div className={styles.chatRoom}>
-          <div className={styles.chatContainer}>
-            <h1>Chat</h1>
-            <div className={styles.chattingDisplay}>
-              {room.messages.length > 0 ? (
-                room.messages.map((msg) => (
-                  <div key={msg.id} style={{ marginBottom: "20px" }}>
-                    <p>
-                      <strong>{msg.mine ? "You" : msg.sender}:</strong>
-                    </p>
-                    <p>{msg.text}</p>
-                  </div>
-                ))
-              ) : (
-                <p>No messages yet</p>
-              )}
-            </div>
-            <form className={styles.chattingArea} onSubmit={sendMessage}>
-              <TextField
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                id="chat-message"
-                label="Enter Your Message"
-                variant="outlined"
-              />
-              <Button type="submit" variant="contained">
-                Send
-              </Button>
-            </form>
-          </div>
+  const selfTile = {
+    id: "self",
+    self: true,
+    stream: room.localStream,
+    name: room.name,
+    audioOn: room.audioOn,
+    videoOn: room.videoOn,
+    screenOn: room.screenOn,
+  };
+  const peerTiles = room.peers;
+  const everyone = [...peerTiles, selfTile];
+  const total = everyone.length;
+
+  // A shared screen takes the stage. Otherwise two people get a one to one
+  // view and larger groups an even grid.
+  const presenter =
+    peerTiles.find((tile) => tile.screenOn) ||
+    (room.screenOn ? selfTile : null);
+
+  let stage;
+  if (presenter) {
+    stage = (
+      <div className={styles.spotlight}>
+        <Tile {...presenter} key={presenter.id} />
+        <div className={styles.strip}>
+          {everyone
+            .filter((tile) => tile !== presenter)
+            .map((tile) => (
+              <Tile {...tile} key={tile.id} />
+            ))}
         </div>
-      )}
-      <div className={styles.buttonContainer}>
-        <IconButton
-          sx={{ color: "white" }}
-          onClick={room.toggleVideo}
-          disabled={room.screenOn}
-          aria-label={room.videoOn ? "Turn camera off" : "Turn camera on"}
-        >
-          {room.videoOn ? <VideocamIcon /> : <VideocamOffIcon />}
-        </IconButton>
-        <IconButton
-          sx={{ color: "red" }}
-          onClick={handleEndCall}
-          aria-label="Leave call"
-        >
-          <CallEndIcon />
-        </IconButton>
-        <IconButton
-          sx={{ color: "white" }}
-          onClick={room.toggleAudio}
-          aria-label={room.audioOn ? "Mute microphone" : "Unmute microphone"}
-        >
-          {room.audioOn ? <MicIcon /> : <MicOffIcon />}
-        </IconButton>
-        {room.canShareScreen && (
-          <IconButton
-            onClick={room.toggleScreen}
-            sx={{ color: "white" }}
-            aria-label={room.screenOn ? "Stop sharing" : "Share screen"}
-          >
-            {room.screenOn ? <StopScreenShareIcon /> : <ScreenShareIcon />}
-          </IconButton>
-        )}
-        <Badge badgeContent={unread} max={999} color="secondary">
-          <IconButton
-            sx={{ color: "white" }}
-            onClick={handleChat}
-            aria-label="Toggle chat"
-          >
-            <ChatIcon />
-          </IconButton>
-        </Badge>
       </div>
-      <Video className={styles.meetUserVideo} stream={room.localStream} muted />
-      <div className={styles.conferenceView}>
-        {room.peers.map((peer) => (
-          <div className={styles.conferenceView} key={peer.id}>
-            <Video stream={peer.stream} />
-          </div>
+    );
+  } else if (peerTiles.length === 1) {
+    stage = (
+      <div className={styles.duo}>
+        <Tile {...peerTiles[0]} key={peerTiles[0].id} />
+        <Tile {...selfTile} key="self" className={styles.pip} />
+      </div>
+    );
+  } else {
+    const columns = columnsFor(total, narrow);
+    const rows = Math.ceil(total / columns);
+    stage = (
+      <div
+        className={`${styles.grid} ${rows > 3 ? styles.gridScroll : ""}`}
+        style={{ "--cols": columns }}
+      >
+        {everyone.map((tile) => (
+          <Tile {...tile} key={tile.id} />
         ))}
       </div>
+    );
+  }
+
+  const connected = room.connection === "connected";
+
+  return (
+    <div className={styles.room}>
+      <header className={styles.topBar}>
+        <div className={styles.roomInfo}>
+          <BrandMark size={28} />
+          <span className={styles.roomCode} title="Meeting code">
+            {roomId}
+          </span>
+        </div>
+        <div className={styles.topMeta}>
+          {!connected && (
+            <span
+              className={`${styles.chip} ${styles.chipWarning}`}
+              role="status"
+            >
+              <span className={styles.chipDot} aria-hidden="true" />
+              {room.connection === "reconnecting"
+                ? "Reconnecting…"
+                : "Connecting…"}
+            </span>
+          )}
+          <span
+            className={styles.chip}
+            aria-label={`${total} ${total === 1 ? "person" : "people"} in the call`}
+          >
+            <PeopleAltOutlinedIcon fontSize="small" />
+            {total}
+          </span>
+        </div>
+      </header>
+
+      <div className={styles.body}>
+        <main className={styles.stage}>
+          {stage}
+          {connected && peerTiles.length === 0 && (
+            <div className={styles.aloneHint} role="status">
+              <strong>You are the only one here</strong>
+              <span>
+                Share the code <code>{roomId}</code> so others can join.
+              </span>
+            </div>
+          )}
+        </main>
+
+        {chatOpen && (
+          <ChatPanel
+            messages={room.messages}
+            onSend={room.sendMessage}
+            onClose={toggleChat}
+            connected={connected}
+          />
+        )}
+      </div>
+
+      <footer className={styles.controls}>
+        <ControlBar
+          room={room}
+          chatOpen={chatOpen}
+          unread={unread}
+          onToggleChat={toggleChat}
+          onLeave={handleLeave}
+          compact={narrow}
+        />
+      </footer>
+
+      <Snackbar
+        open={Boolean(room.mediaError)}
+        autoHideDuration={7000}
+        onClose={(event, reason) => {
+          if (reason !== "clickaway") room.clearMediaError();
+        }}
+        anchorOrigin={{ vertical: "top", horizontal: "center" }}
+      >
+        <Alert
+          severity="warning"
+          variant="filled"
+          onClose={room.clearMediaError}
+        >
+          {room.mediaError}
+        </Alert>
+      </Snackbar>
     </div>
   );
 }

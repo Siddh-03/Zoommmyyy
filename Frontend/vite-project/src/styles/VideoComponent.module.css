@@ -1,60 +1,593 @@
-.meetVideoContainer {
+/* ---------------------------------------------------------------- lobby */
+
+.lobby {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(60% 50% at 15% 0%, rgba(142, 140, 255, 0.1), transparent 70%),
+    var(--bg);
+}
+
+.lobbyHeader {
+  padding: 20px 24px;
+}
+
+.lobbyInner {
+  width: 100%;
+  max-width: 1080px;
+  margin: auto;
+  padding: 8px 24px 48px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+  align-items: center;
+  gap: 48px;
+}
+
+.preview {
   position: relative;
-  height: 100vh;
-  background: rgb(1, 4, 48);
+  aspect-ratio: 16 / 10;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  overflow: hidden;
+  background: #12141f;
 }
 
-.meetVideoContainer > .meetUserVideo {
-  position: absolute;
-  bottom: 10vh;
-  height: 20vh;
-  width: auto;
-  left: 0;
-  border-radius: 20px;
+.preview video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
 }
 
-.buttonContainer {
+.previewMessage {
   position: absolute;
-  width: 100vw;
-  bottom: 0;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  padding: 24px;
+  color: var(--muted);
+  font-weight: 600;
   text-align: center;
 }
 
-.buttonContainer svg {
-  font-size: 3rem;
+.previewControls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
 }
 
-.conferenceView {
+.previewAlert {
+  margin-top: 14px;
+}
+
+.lobbyForm {
   display: flex;
-  padding: 20px;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.lobbyEyebrow {
+  margin: 0;
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.lobbyTitle {
+  margin: 0;
+  font-size: clamp(1.7rem, 3vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.lobbyCode {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  width: fit-content;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.95rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.lobbyHint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+/* ----------------------------------------------------------------- room */
+
+.room {
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: #0a0c13;
+  color: var(--text);
+  overflow: hidden;
+}
+
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 16px;
+}
+
+.roomInfo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.roomCode {
+  overflow: hidden;
+  color: var(--muted);
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.chipWarning {
+  border-color: rgba(255, 162, 63, 0.45);
+  background: rgba(255, 162, 63, 0.12);
+  color: var(--accent);
+}
+
+.chipDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.body {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  min-height: 0;
+  padding: 0 12px;
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Equal tiles. --cols is set from the participant count. */
+.grid {
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
   gap: 10px;
 }
 
-.conferenceView video {
-  width: 40vw;
-  height: 20vh;
-  min-width: 30vw;
-  border-radius: 10px;
-
+.gridScroll {
+  grid-auto-rows: minmax(150px, 1fr);
+  overflow-y: auto;
 }
 
-.chatRoom {
-  position: absolute;
-  height: 90vh;
-  right: 0;
-  background-color: white;
-  border-radius: 10px;
-  width: 30vw;
-  padding-inline: 20px;
-}
-
-.chatContainer{
+/* One to one: the other person fills the stage, you sit in a corner. */
+.duo {
   position: relative;
   height: 100%;
 }
 
-.chattingArea{
-  position: absolute;
-  bottom: 0;
+.duo > .tile:first-child {
+  height: 100%;
+}
 
+.duo > .pip {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 2;
+  width: clamp(112px, 24%, 280px);
+  aspect-ratio: 16 / 10;
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
+}
+
+/* Someone is presenting: their screen is large, everyone else in a strip. */
+.spotlight {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 10px;
+}
+
+.spotlight > .tile {
+  min-height: 0;
+}
+
+.strip {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.strip .tile {
+  flex: none;
+  aspect-ratio: 16 / 10;
+}
+
+.tile {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #151826;
+  /* Lets the avatar scale with the tile instead of the window. */
+  container-type: inline-size;
+}
+
+.tile video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #0d0f17;
+}
+
+.tileContain video {
+  object-fit: contain;
+}
+
+.mirrored video {
+  transform: scaleX(-1);
+}
+
+/* The element stays mounted so a participant without video is still heard. */
+.tileNoVideo video {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.avatarWrap {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  width: clamp(40px, 20cqw, 128px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 1.4rem;
+  font-size: clamp(0.9rem, 7.5cqw, 2.6rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.nameTag {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 20px);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(10, 12, 19, 0.74);
+  backdrop-filter: blur(6px);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.nameTag svg {
+  flex: none;
+  font-size: 1rem;
+  color: #ff9a9e;
+}
+
+.nameText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nameBadge {
+  flex: none;
+  padding-left: 6px;
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
+  color: var(--accent);
+}
+
+.tileStatus {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(10, 12, 19, 0.74);
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.pip .nameTag {
+  left: 6px;
+  bottom: 6px;
+  padding: 2px 8px;
+  font-size: 0.72rem;
+}
+
+.aloneHint {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  z-index: 3;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 12px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(22, 25, 38, 0.92);
+  backdrop-filter: blur(10px);
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+.aloneHint strong {
+  display: block;
+  font-size: 0.95rem;
+}
+
+.aloneHint span {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.aloneHint code {
+  color: var(--text);
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------- controls */
+
+.controls {
+  display: flex;
+  justify-content: center;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+}
+
+.controlBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  background: #151826;
+}
+
+.controlDivider {
+  width: 1px;
+  height: 28px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* ----------------------------------------------------------------- chat */
+
+.chat {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 360px;
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #151826;
+  overflow: hidden;
+}
+
+.chatHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 10px 10px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.chatHeader h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.chatList {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.chatEmpty {
+  margin: auto;
+  max-width: 240px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.chatEmpty svg {
+  display: block;
+  margin: 0 auto 10px;
+  font-size: 2rem;
+  opacity: 0.7;
+}
+
+.message {
+  align-self: flex-start;
+  max-width: 86%;
+}
+
+.messageMine {
+  align-self: flex-end;
+}
+
+.messageMeta {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.messageMine .messageMeta {
+  text-align: right;
+}
+
+.bubble {
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 4px 14px 14px 14px;
+  background: #23283b;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.messageMine .bubble {
+  border-color: rgba(255, 162, 63, 0.3);
+  border-radius: 14px 4px 14px 14px;
+  background: rgba(255, 162, 63, 0.16);
+}
+
+.chatForm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+}
+
+/* ----------------------------------------------------------- responsive */
+
+@media (max-width: 900px) {
+  .lobbyInner {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    max-width: 560px;
+    padding-inline: 16px;
+  }
+
+  .lobbyHeader {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 800px) {
+  .body {
+    padding: 0 8px;
+  }
+
+  .chat {
+    position: absolute;
+    inset: 0 8px;
+    z-index: 6;
+    width: auto;
+  }
+
+  .spotlight {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) 104px;
+  }
+
+  .strip {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .strip .tile {
+    height: 100%;
+  }
+
+  .topBar {
+    padding: 6px 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .controlBar {
+    gap: 6px;
+    padding: 6px 8px;
+  }
 }
