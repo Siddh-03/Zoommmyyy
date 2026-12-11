@@ -1,45 +1,47 @@
-import React from "react";
-import withAuth from "../utils/withAuth";
-import { useNavigate } from "react-router-dom";
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import "../App.css";
 import IconButton from "@mui/material/IconButton";
 import RestoreIcon from "@mui/icons-material/Restore";
 import Button from "@mui/material/Button";
 import TextField from "@mui/material/TextField";
-import { useContext } from "react";
-import { AuthContext } from "../context/AuthContext";
-function HomeComponent() {
-  let navigate = useNavigate();
+import { useAuth } from "../context/auth";
+import { meetingPath, normalizeMeetingCode } from "../utils/meetingCode";
+
+export default function Home() {
+  const navigate = useNavigate();
+  const { logout } = useAuth();
 
   const [meetingCode, setMeetingCode] = useState("");
+  const [error, setError] = useState("");
 
-  const { addToHistory } = useContext(AuthContext);
-  let handleJoinVideoCall = async () => {
-    await addToHistory(meetingCode);
-    navigate(`/meet/${meetingCode}`);
-  };
-
-  const handleHistoryClick = () => {
-    navigate("/history");
+  // The meeting is added to the history once the call is actually joined.
+  const handleJoinVideoCall = (event) => {
+    event.preventDefault();
+    const code = normalizeMeetingCode(meetingCode);
+    if (!code) {
+      setError("Enter a meeting code to join.");
+      return;
+    }
+    navigate(meetingPath(code));
   };
 
   return (
     <>
       <div className="navBar">
         <div style={{ display: "flex", alignItems: "center" }}>
-          <h2>Welcome to Zooomyyy</h2>
+          <h2>Welcome to Zoommmyyy</h2>
         </div>
 
         <div style={{ display: "flex", alignItems: "center" }}>
-          <IconButton onClick={handleHistoryClick}>
+          <IconButton onClick={() => navigate("/history")}>
             <RestoreIcon />
             <p>History</p>
           </IconButton>
 
           <Button
             onClick={() => {
-              localStorage.removeItem("token");
+              logout();
               navigate("/auth");
             }}
           >
@@ -51,24 +53,31 @@ function HomeComponent() {
         <div className="leftPannel">
           <h2>Providing Quality Video call just like Quality Websites</h2>
 
-          <div style={{ display: "flex", gap: "10px" }}>
+          <form
+            onSubmit={handleJoinVideoCall}
+            style={{ display: "flex", gap: "10px" }}
+          >
             <TextField
-              onChange={(e) => setMeetingCode(e.target.value)}
-              id="outlined-basic"
+              value={meetingCode}
+              onChange={(e) => {
+                setMeetingCode(e.target.value);
+                setError("");
+              }}
+              id="meeting-code"
               label="Meeting Code"
               variant="outlined"
+              error={Boolean(error)}
+              helperText={error}
             />
-            <Button onClick={handleJoinVideoCall} variant="contained">
+            <Button type="submit" variant="contained">
               Join
             </Button>
-          </div>
+          </form>
         </div>
         <div className="rightPannel">
-          <img srcSet="/logo3.png" alt="" />
+          <img src="/logo3.png" alt="" />
         </div>
       </div>
     </>
   );
 }
-
-export default withAuth(HomeComponent);

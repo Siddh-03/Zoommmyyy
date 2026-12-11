@@ -1,8 +1,9 @@
-import React from "react";
 import "../App.css";
 import { Link, useNavigate } from "react-router-dom";
+import { generateMeetingCode, meetingPath } from "../utils/meetingCode";
+
 export default function Landing() {
-  const router = useNavigate();
+  const navigate = useNavigate();
   return (
     <>
       <div className="landingPageContainer">
@@ -12,30 +13,26 @@ export default function Landing() {
           </div>
           <div className="navList">
             <a
+              role="button"
+              tabIndex={0}
               style={{ textDecoration: "none", color: "white" }}
-              onClick={() => {
-                router.push("/sid123");
-              }}
+              onClick={() => navigate(meetingPath(generateMeetingCode()))}
             >
               Join as guest
             </a>
-            <a
-              onClick={() => {
-                router.push("/auth");
-              }}
+            <Link
+              to="/auth?mode=signup"
               style={{ textDecoration: "none", color: "white" }}
             >
               Register
-            </a>
+            </Link>
             <div role="button">
-              <a
+              <Link
+                to="/auth?mode=signin"
                 style={{ textDecoration: "none", color: "white" }}
-                onClick={() => {
-                  router.push("/auth");
-                }}
               >
                 Login
-              </a>
+              </Link>
             </div>
           </div>
         </nav>
@@ -51,7 +48,7 @@ export default function Landing() {
             </div>
           </div>
           <div>
-            <img src="mobile.png" alt="" />
+            <img src="/mobile.png" alt="" />
           </div>
         </div>
       </div>

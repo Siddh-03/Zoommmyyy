@@ -1,4 +1,4 @@
-import { useState, useContext } from "react";
+import { useEffect, useState } from "react";
 import {
   Button,
   FormControl,
@@ -8,72 +8,90 @@ import {
   InputAdornment,
   IconButton,
   Box,
-  Typography,
   Stack,
-  Snackbar, // Used for button layout
+  Snackbar,
 } from "@mui/material";
-import { AuthContext } from "../context/AuthContext";
-import AccountCircle from "@mui/icons-material/AccountCircle";
 import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useAuth } from "../context/auth";
 
 export default function Authentication() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
 
-  const { handleRegister, handleLogin } = useContext(AuthContext);
+  const { user, loading, handleRegister, handleLogin } = useAuth();
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
-  const [isSignUp, setIsSignUp] = useState(true);
-  // const [Error, setError] = useState();
-  const [open, setOpen] = useState();
-  const [message, setMessage] = useState();
+  const [isSignUp, setIsSignUp] = useState(
+    searchParams.get("mode") === "signup"
+  );
+  const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
-  let handleAuth = async (e) => {
-    e.preventDefault();
+  const redirectTo = location.state?.from || "/home";
 
-    try {
-      if (isSignUp) {
-        // --- Handle Sign Up ---
-        await handleRegister(name, username, password);
-        setMessage("User created successfully! Please sign in.");
-        setOpen(true);
-        setName("");
-        setUsername("");
-        setPassword("");
-        setIsSignUp(false); // Switch to sign-in form after registration
-      } else {
-        // --- Handle Sign In ---
-        await handleLogin(username, password);
-        setMessage("Login Successful!");
-        navigate("/home");
-        setOpen(true);
-        setName("");
-        setUsername("");
-        setPassword("");
-        // You would redirect here, e.g., navigate('/dashboard')
-      }
-    } catch (err) {
-      // This will now safely handle network errors for both cases
-      const errorMessage =
-        err.response?.data?.message || "An unexpected error occurred.";
-      setMessage(errorMessage);
-      setOpen(true);
+  // Signed-in users have nothing to do on this page.
+  useEffect(() => {
+    if (!loading && user) {
+      navigate(redirectTo, { replace: true });
     }
+  }, [loading, user, navigate, redirectTo]);
+
+  const notify = (text) => {
+    setMessage(text);
+    setOpen(true);
   };
 
-  // State for password visibility
-  const [showPassword, setShowPassword] = useState(false);
-  const handleClickShowPassword = () => setShowPassword((show) => !show);
-  const handleMouseDownPassword = (event) => {
-    event.preventDefault();
+  const handleAuth = async (e) => {
+    e.preventDefault();
+    if (submitting) return;
+
+    if (isSignUp && !name.trim()) {
+      notify("Please enter your full name.");
+      return;
+    }
+    if (!username.trim() || !password) {
+      notify("Please enter your username and password.");
+      return;
+    }
+    if (isSignUp && password.length < 6) {
+      notify("Password must be at least 6 characters long.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      if (isSignUp) {
+        await handleRegister(name.trim(), username.trim(), password);
+        notify("User created successfully! Please sign in.");
+        setName("");
+        setPassword("");
+        setIsSignUp(false);
+      } else {
+        // The effect above redirects once the user is set.
+        await handleLogin(username.trim(), password);
+      }
+    } catch (err) {
+      notify(
+        err.response?.data?.message ||
+          (err.response ? "An unexpected error occurred." : err.message) ||
+          "An unexpected error occurred."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <Box
       component="form"
+      onSubmit={handleAuth}
       sx={{
         display: "flex",
         flexDirection: "column",
@@ -113,10 +131,10 @@ export default function Authentication() {
           Sign Up
         </Button>
       </Stack>
-      {/* Conditionally render the Full Name field for Sign Up */}
+
       {isSignUp && (
         <TextField
-          id="input-with-icon-fullname"
+          id="auth-fullname"
           label="Full Name"
           name="fullName"
           value={name}
@@ -130,10 +148,9 @@ export default function Authentication() {
         />
       )}
 
-      {/* Email Field */}
       <TextField
-        id="input-with-icon-textfield"
-        label="username"
+        id="auth-username"
+        label="Username"
         name="username"
         type="text"
         value={username}
@@ -141,27 +158,28 @@ export default function Authentication() {
         required
         fullWidth
         variant="outlined"
+        autoComplete="username"
         onChange={(e) => setUsername(e.target.value)}
       />
 
-      {/* Password Field */}
-      <FormControl sx={{ my: 2 }} fullWidth variant="outlined">
-        <InputLabel size="small" htmlFor="outlined-adornment-password">
+      <FormControl sx={{ my: 2 }} fullWidth variant="outlined" required>
+        <InputLabel size="small" htmlFor="auth-password">
           Password
         </InputLabel>
         <OutlinedInput
-          id="outlined-adornment-password"
+          id="auth-password"
           type={showPassword ? "text" : "password"}
           name="password"
           value={password}
           size="small"
+          autoComplete={isSignUp ? "new-password" : "current-password"}
           onChange={(e) => setPassword(e.target.value)}
           endAdornment={
             <InputAdornment position="end">
               <IconButton
                 aria-label="toggle password visibility"
-                onClick={handleClickShowPassword}
-                onMouseDown={handleMouseDownPassword}
+                onClick={() => setShowPassword((show) => !show)}
+                onMouseDown={(event) => event.preventDefault()}
                 edge="end"
                 size="small"
               >
@@ -175,21 +193,26 @@ export default function Authentication() {
           }
           label="Password"
         />
-        <Snackbar open={open} autoHideDuration={1000} message={message} />
       </FormControl>
 
-      {/* Submit Button */}
       <Button
         type="submit"
         variant="contained"
         size="large"
         disableElevation
         fullWidth
+        disabled={submitting}
         sx={{ mt: 2 }}
-        onClick={handleAuth}
       >
         {isSignUp ? "Sign Up" : "Sign In"}
       </Button>
+
+      <Snackbar
+        open={open}
+        autoHideDuration={4000}
+        onClose={() => setOpen(false)}
+        message={message}
+      />
     </Box>
   );
 }
