@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import httpStatus from "http-status";
 import bcrypt from "bcrypt";
+import mongoose from "mongoose";
 import User from "../models/user.model.js";
 import Meeting from "../models/meeting.model.js";
 
@@ -148,4 +149,52 @@ const addToHistory = async (req, res) => {
   }
 };
 
-export { login, register, getUserHistory, addToHistory, getMe };
+const removeFromHistory = async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) {
+    return res
+      .status(httpStatus.BAD_REQUEST)
+      .json({ message: "Invalid history entry." });
+  }
+
+  try {
+    // The user_id filter keeps people from deleting each other's entries.
+    const deleted = await Meeting.findOneAndDelete({
+      _id: id,
+      user_id: req.user.username,
+    });
+    if (!deleted) {
+      return res
+        .status(httpStatus.NOT_FOUND)
+        .json({ message: "History entry not found." });
+    }
+    res.status(httpStatus.OK).json({ message: "Removed from history." });
+  } catch (e) {
+    res
+      .status(httpStatus.INTERNAL_SERVER_ERROR)
+      .json({ message: `Something went wrong: ${e.message}` });
+  }
+};
+
+const clearHistory = async (req, res) => {
+  try {
+    const result = await Meeting.deleteMany({ user_id: req.user.username });
+    res
+      .status(httpStatus.OK)
+      .json({ message: "History cleared.", deleted: result.deletedCount });
+  } catch (e) {
+    res
+      .status(httpStatus.INTERNAL_SERVER_ERROR)
+      .json({ message: `Something went wrong: ${e.message}` });
+  }
+};
+
+export {
+  login,
+  register,
+  getUserHistory,
+  addToHistory,
+  removeFromHistory,
+  clearHistory,
+  getMe,
+};

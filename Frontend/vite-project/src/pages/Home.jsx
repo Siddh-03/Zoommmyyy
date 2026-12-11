@@ -1,21 +1,31 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Box,
   Button,
+  Divider,
   Paper,
+  Skeleton,
   Stack,
   TextField,
   Typography,
 } from "@mui/material";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import VideoCallIcon from "@mui/icons-material/VideoCall";
 import LinkIcon from "@mui/icons-material/Link";
 import MicNoneIcon from "@mui/icons-material/MicNone";
 import HistoryIcon from "@mui/icons-material/History";
 import AppHeader from "../components/AppHeader";
 import { useAuth } from "../context/auth";
-import { meetingPath, normalizeMeetingCode } from "../utils/meetingCode";
+import {
+  generateMeetingCode,
+  meetingPath,
+  normalizeMeetingCode,
+} from "../utils/meetingCode";
+import { formatWhen } from "../utils/dates";
 import { firstNameOf } from "../utils/person";
+
+const RECENT_LIMIT = 3;
 
 const greeting = () => {
   const hour = new Date().getHours();
@@ -44,10 +54,26 @@ const TIPS = [
 
 export default function Home() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, getHistoryOfUser } = useAuth();
 
   const [meetingCode, setMeetingCode] = useState("");
   const [error, setError] = useState("");
+  const [recent, setRecent] = useState(null); // null while loading
+
+  useEffect(() => {
+    let current = true;
+    getHistoryOfUser()
+      .then((history) => {
+        if (current) setRecent(history.slice(0, RECENT_LIMIT));
+      })
+      .catch(() => {
+        // The dashboard works without the list, so it is simply left out.
+        if (current) setRecent([]);
+      });
+    return () => {
+      current = false;
+    };
+  }, [getHistoryOfUser]);
 
   // The meeting is added to the history once the call is actually joined.
   const handleJoinVideoCall = (event) => {
@@ -58,6 +84,10 @@ export default function Home() {
       return;
     }
     navigate(meetingPath(code));
+  };
+
+  const startNewMeeting = () => {
+    navigate(meetingPath(generateMeetingCode()));
   };
 
   const firstName = firstNameOf(user?.name);
@@ -73,14 +103,14 @@ export default function Home() {
           maxWidth: 1160,
           mx: "auto",
           px: { xs: 2, sm: 3 },
-          py: { xs: 4, md: 8 },
+          py: { xs: 4, md: 7 },
           display: "grid",
           gridTemplateColumns: {
             xs: "1fr",
             md: "minmax(0, 1.1fr) minmax(0, 0.9fr)",
           },
           gap: { xs: 4, md: 8 },
-          alignItems: "center",
+          alignItems: "start",
         }}
       >
         <Box>
@@ -100,21 +130,40 @@ export default function Home() {
             {firstName ? `, ${firstName}` : ""}.
           </Typography>
           <Typography color="text.secondary" sx={{ maxWidth: 480, mb: 4 }}>
-            Enter a code to join a call. If nobody is in that room yet, you
-            will be the first one there.
+            Start a room and invite people with a link, or join one with a
+            code.
           </Typography>
 
           <Paper
-            component="form"
-            onSubmit={handleJoinVideoCall}
-            noValidate
             variant="outlined"
             sx={{ p: { xs: 2, sm: 3 }, borderRadius: "20px", maxWidth: 520 }}
           >
-            <Typography variant="h6" component="h2" sx={{ mb: 2 }}>
-              Join a meeting
+            <Typography variant="h6" component="h2" sx={{ mb: 0.5 }}>
+              Start a meeting
             </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              Creates a new room with its own code and invite link.
+            </Typography>
+            <Button
+              variant="contained"
+              size="large"
+              startIcon={<VideoCallIcon />}
+              onClick={startNewMeeting}
+              sx={{ width: { xs: "100%", sm: "auto" } }}
+            >
+              New meeting
+            </Button>
+
+            <Divider sx={{ my: 3 }}>
+              <Typography variant="body2" color="text.secondary">
+                or join one
+              </Typography>
+            </Divider>
+
             <Stack
+              component="form"
+              onSubmit={handleJoinVideoCall}
+              noValidate
               direction={{ xs: "column", sm: "row" }}
               spacing={1.5}
               sx={{ alignItems: { sm: "flex-start" } }}
@@ -130,13 +179,13 @@ export default function Home() {
                 error={Boolean(error)}
                 helperText={error}
                 fullWidth
-                autoFocus
                 autoComplete="off"
                 slotProps={{ htmlInput: { maxLength: 200 } }}
               />
               <Button
                 type="submit"
-                variant="contained"
+                variant="outlined"
+                color="inherit"
                 size="large"
                 endIcon={<ArrowForwardIcon />}
                 sx={{ minHeight: 56, flexShrink: 0 }}
@@ -145,36 +194,122 @@ export default function Home() {
               </Button>
             </Stack>
           </Paper>
-
-          <Button
-            component={Link}
-            to="/history"
-            color="inherit"
-            startIcon={<HistoryIcon />}
-            sx={{ mt: 2, color: "text.secondary" }}
-          >
-            See past meetings
-          </Button>
         </Box>
 
         <Box>
-          <Box
+          <Stack
+            direction="row"
             sx={{
-              p: { xs: 1.5, sm: 2.5 },
-              borderRadius: "28px",
-              bgcolor: "#FFFFFF",
-              lineHeight: 0,
-              maxWidth: { xs: 360, md: "none" },
-              mx: "auto",
+              alignItems: "center",
+              justifyContent: "space-between",
+              mb: 1.5,
             }}
           >
-            <Box
-              component="img"
-              src="/logo3.png"
-              alt=""
-              sx={{ display: "block", width: "100%", height: "auto" }}
-            />
-          </Box>
+            <Typography variant="h6" component="h2">
+              Recent meetings
+            </Typography>
+            <Button
+              component={Link}
+              to="/history"
+              size="small"
+              color="inherit"
+              sx={{ color: "text.secondary" }}
+            >
+              View all
+            </Button>
+          </Stack>
+
+          {recent === null && (
+            <Stack spacing={1.25} aria-busy="true">
+              {[0, 1, 2].map((item) => (
+                <Skeleton
+                  key={item}
+                  variant="rounded"
+                  height={68}
+                  sx={{ borderRadius: "16px" }}
+                />
+              ))}
+            </Stack>
+          )}
+
+          {recent !== null && recent.length === 0 && (
+            <Paper
+              variant="outlined"
+              sx={{
+                p: 3,
+                borderRadius: "16px",
+                borderStyle: "dashed",
+                textAlign: "center",
+              }}
+            >
+              <Box
+                component="img"
+                src="/logo3.png"
+                alt=""
+                sx={{
+                  display: "block",
+                  width: 150,
+                  height: "auto",
+                  mx: "auto",
+                  mb: 2,
+                  p: 1,
+                  borderRadius: "16px",
+                  bgcolor: "#FFFFFF",
+                }}
+              />
+              <Typography sx={{ fontWeight: 700 }}>No meetings yet</Typography>
+              <Typography variant="body2" color="text.secondary">
+                Rooms you join will be listed here for a quick way back in.
+              </Typography>
+            </Paper>
+          )}
+
+          {recent !== null && recent.length > 0 && (
+            <Stack component="ul" spacing={1.25} sx={{ m: 0, p: 0 }}>
+              {recent.map((meeting) => (
+                <Paper
+                  key={meeting._id}
+                  component="li"
+                  variant="outlined"
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1.5,
+                    p: 1.5,
+                    pl: 2,
+                    borderRadius: "16px",
+                    listStyle: "none",
+                  }}
+                >
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Typography
+                      noWrap
+                      sx={{
+                        fontFamily:
+                          'ui-monospace, "Cascadia Code", Consolas, monospace',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {meeting.meetingCode}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" noWrap>
+                      {formatWhen(meeting.date)}
+                    </Typography>
+                  </Box>
+                  <Button
+                    component={Link}
+                    to={meetingPath(meeting.meetingCode)}
+                    size="small"
+                    variant="outlined"
+                    color="inherit"
+                    aria-label={`Rejoin ${meeting.meetingCode}`}
+                  >
+                    Rejoin
+                  </Button>
+                </Paper>
+              ))}
+            </Stack>
+          )}
         </Box>
       </Box>
 

@@ -4,38 +4,37 @@ import {
   Alert,
   Box,
   Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  IconButton,
   Paper,
   Skeleton,
+  Snackbar,
   Stack,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import MeetingRoomOutlinedIcon from "@mui/icons-material/MeetingRoomOutlined";
 import EventBusyOutlinedIcon from "@mui/icons-material/EventBusyOutlined";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import AppHeader from "../components/AppHeader";
 import { useAuth } from "../context/auth";
-
-const dateFormat = new Intl.DateTimeFormat(undefined, {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
-const timeFormat = new Intl.DateTimeFormat(undefined, {
-  hour: "numeric",
-  minute: "2-digit",
-});
-
-const formatWhen = (value) => {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Unknown date";
-  return `${dateFormat.format(date)} · ${timeFormat.format(date)}`;
-};
+import { formatWhen } from "../utils/dates";
+import { copyText, inviteLink } from "../utils/invite";
+import { meetingPath } from "../utils/meetingCode";
 
 export default function History() {
-  const { getHistoryOfUser } = useAuth();
+  const { getHistoryOfUser, removeFromHistory, clearHistory } = useAuth();
 
   const [meetings, setMeetings] = useState([]);
   const [status, setStatus] = useState("loading"); // loading | ready | error
+  const [notice, setNotice] = useState("");
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const loadHistory = useCallback(
     async (isCurrent = () => true) => {
@@ -65,6 +64,42 @@ export default function History() {
     loadHistory();
   };
 
+  const copyInvite = async (meeting) => {
+    const copied = await copyText(inviteLink(meeting.meetingCode));
+    setNotice(copied ? "Invite link copied" : "Could not copy the link");
+  };
+
+  const removeMeeting = async (meeting) => {
+    // Remove the row right away and put it back if the server refuses.
+    const previous = meetings;
+    setMeetings((list) => list.filter((item) => item._id !== meeting._id));
+    try {
+      await removeFromHistory(meeting._id);
+      setNotice("Removed from history");
+    } catch (error) {
+      console.error("Failed to remove the meeting:", error);
+      setMeetings(previous);
+      setNotice("Could not remove the meeting. Please try again.");
+    }
+  };
+
+  const clearAll = async () => {
+    setBusy(true);
+    try {
+      await clearHistory();
+      setMeetings([]);
+      setNotice("History cleared");
+    } catch (error) {
+      console.error("Failed to clear the history:", error);
+      setNotice("Could not clear the history. Please try again.");
+    } finally {
+      setBusy(false);
+      setConfirmClear(false);
+    }
+  };
+
+  const hasMeetings = status === "ready" && meetings.length > 0;
+
   return (
     <Box sx={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
       <AppHeader />
@@ -89,7 +124,7 @@ export default function History() {
         <Stack
           direction="row"
           sx={{
-            alignItems: "baseline",
+            alignItems: "center",
             justifyContent: "space-between",
             gap: 2,
             mb: 0.5,
@@ -102,14 +137,24 @@ export default function History() {
           >
             Past meetings
           </Typography>
-          {status === "ready" && meetings.length > 0 && (
-            <Typography variant="body2" color="text.secondary" noWrap>
-              {meetings.length} {meetings.length === 1 ? "room" : "rooms"}
-            </Typography>
+          {hasMeetings && (
+            <Button
+              size="small"
+              color="inherit"
+              startIcon={<DeleteOutlineIcon />}
+              onClick={() => setConfirmClear(true)}
+              sx={{ color: "text.secondary", flexShrink: 0 }}
+            >
+              Clear all
+            </Button>
           )}
         </Stack>
         <Typography color="text.secondary" sx={{ mb: 4 }}>
-          Rooms you joined while signed in, newest first.
+          {hasMeetings
+            ? `${meetings.length} ${
+                meetings.length === 1 ? "room" : "rooms"
+              } you joined while signed in, newest first.`
+            : "Rooms you joined while signed in, newest first."}
         </Typography>
 
         {status === "loading" && (
@@ -159,12 +204,12 @@ export default function History() {
               Rooms show up here after you join them.
             </Typography>
             <Button component={Link} to="/home" variant="contained">
-              Join a meeting
+              Start or join a meeting
             </Button>
           </Paper>
         )}
 
-        {status === "ready" && meetings.length > 0 && (
+        {hasMeetings && (
           <Stack component="ul" spacing={1.5} sx={{ m: 0, p: 0 }}>
             {meetings.map((meeting) => (
               <Paper
@@ -174,7 +219,8 @@ export default function History() {
                 sx={{
                   display: "flex",
                   alignItems: "center",
-                  gap: 2,
+                  flexWrap: { xs: "wrap", sm: "nowrap" },
+                  gap: { xs: 1.5, sm: 2 },
                   p: 2,
                   borderRadius: "18px",
                   listStyle: "none",
@@ -195,7 +241,7 @@ export default function History() {
                 >
                   <MeetingRoomOutlinedIcon />
                 </Box>
-                <Box sx={{ minWidth: 0 }}>
+                <Box sx={{ minWidth: 0, flex: 1 }}>
                   <Typography
                     sx={{
                       fontFamily:
@@ -210,11 +256,90 @@ export default function History() {
                     {formatWhen(meeting.date)}
                   </Typography>
                 </Box>
+                <Stack
+                  direction="row"
+                  spacing={0.5}
+                  sx={{
+                    alignItems: "center",
+                    ml: { xs: "auto", sm: 0 },
+                    flexShrink: 0,
+                  }}
+                >
+                  <Tooltip title="Copy invite link">
+                    <IconButton
+                      aria-label={`Copy invite link for ${meeting.meetingCode}`}
+                      onClick={() => copyInvite(meeting)}
+                    >
+                      <ContentCopyIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                  <Tooltip title="Remove from history">
+                    <IconButton
+                      aria-label={`Remove ${meeting.meetingCode} from history`}
+                      onClick={() => removeMeeting(meeting)}
+                    >
+                      <DeleteOutlineIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                  <Button
+                    component={Link}
+                    to={meetingPath(meeting.meetingCode)}
+                    size="small"
+                    variant="outlined"
+                    color="inherit"
+                    aria-label={`Rejoin ${meeting.meetingCode}`}
+                    sx={{ ml: 0.5 }}
+                  >
+                    Rejoin
+                  </Button>
+                </Stack>
               </Paper>
             ))}
           </Stack>
         )}
       </Box>
+
+      <Dialog
+        open={confirmClear}
+        onClose={() => (busy ? null : setConfirmClear(false))}
+        aria-labelledby="clear-history-title"
+        slotProps={{ paper: { sx: { borderRadius: "20px", maxWidth: 420 } } }}
+      >
+        <DialogTitle id="clear-history-title" sx={{ fontWeight: 800 }}>
+          Clear your meeting history?
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            All {meetings.length} entries will be removed from your account.
+            The rooms themselves keep working for anyone who has the code.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}>
+          <Button
+            color="inherit"
+            onClick={() => setConfirmClear(false)}
+            disabled={busy}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={clearAll}
+            loading={busy}
+          >
+            Clear history
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar
+        open={Boolean(notice)}
+        autoHideDuration={3000}
+        onClose={() => setNotice("")}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+        message={notice}
+      />
     </Box>
   );
 }

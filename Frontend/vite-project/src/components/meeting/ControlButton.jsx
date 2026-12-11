@@ -43,6 +43,7 @@ export default function ControlButton({
   wide = false,
   badge = 0,
   size = 48,
+  shortcut = "",
 }) {
   const colors = VARIANTS[variant] || VARIANTS.default;
 
@@ -74,7 +75,7 @@ export default function ControlButton({
   );
 
   return (
-    <Tooltip title={label}>
+    <Tooltip title={shortcut ? `${label} (${shortcut})` : label}>
       <span style={{ display: "inline-flex" }}>
         {badge > 0 ? (
           <Badge

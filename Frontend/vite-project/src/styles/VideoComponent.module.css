@@ -442,7 +442,7 @@
 
 /* ----------------------------------------------------------------- chat */
 
-.chat {
+.panel {
   display: flex;
   flex: none;
   flex-direction: column;
@@ -454,7 +454,7 @@
   overflow: hidden;
 }
 
-.chatHeader {
+.panelHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -462,10 +462,235 @@
   border-bottom: 1px solid var(--line);
 }
 
-.chatHeader h2 {
+.panelHeader h2 {
   margin: 0;
   font-size: 1rem;
   font-weight: 800;
+}
+
+.panelCount {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.panelFooter {
+  padding: 12px;
+  border-top: 1px solid var(--line);
+}
+
+/* --------------------------------------------------------- participants */
+
+.peopleList {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 12px;
+}
+
+.person:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.personAvatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.personName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.94rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.personYou {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.personState {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.stateOn {
+  color: var(--muted);
+}
+
+.stateOff {
+  color: #ff9a9e;
+}
+
+.stateHand {
+  color: var(--accent);
+}
+
+/* --------------------------------------------- raised hand and reactions */
+
+.tileHand {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.handBadge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.pip .handBadge,
+.strip .handBadge {
+  top: 6px;
+  left: 6px;
+  padding: 3px 8px;
+  font-size: 0.7rem;
+}
+
+.reactions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 44px;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.reaction {
+  font-size: clamp(1.6rem, 9cqw, 3rem);
+  line-height: 1;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+  animation: floatUp 4s ease-out forwards;
+}
+
+@keyframes floatUp {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.6);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1.1);
+  }
+  25% {
+    transform: translateY(-8px) scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-70px) scale(1);
+  }
+}
+
+.reactionRow {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+
+.reactionButton {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  font-size: 1.45rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 120ms ease, transform 120ms ease;
+}
+
+.reactionButton:hover {
+  background: rgba(255, 255, 255, 0.1);
+  transform: scale(1.15);
+}
+
+.menuReactions {
+  padding: 2px 8px 8px;
+  list-style: none;
+}
+
+/* -------------------------------------------------------- timer, invite */
+
+.timer {
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.chipButton {
+  cursor: pointer;
+  font-family: inherit;
+  transition: background-color 120ms ease;
+}
+
+.chipButton:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.chipActive {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.chipActive:hover {
+  background: #ffb564;
+}
+
+.lobbyCodeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.aloneAction {
+  margin-top: 10px;
 }
 
 .chatList {
@@ -558,7 +783,7 @@
     padding: 0 8px;
   }
 
-  .chat {
+  .panel {
     position: absolute;
     inset: 0 8px;
     z-index: 6;
@@ -589,5 +814,11 @@
   .controlBar {
     gap: 6px;
     padding: 6px 8px;
+  }
+}
+
+@media (max-width: 560px) {
+  .hideOnPhone {
+    display: none;
   }
 }

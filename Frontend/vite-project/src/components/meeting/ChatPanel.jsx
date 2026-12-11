@@ -27,8 +27,8 @@ export default function ChatPanel({ messages, onSend, onClose, connected }) {
   };
 
   return (
-    <aside className={styles.chat} aria-label="Meeting chat">
-      <div className={styles.chatHeader}>
+    <aside className={styles.panel} aria-label="Meeting chat">
+      <div className={styles.panelHeader}>
         <h2>Chat</h2>
         <IconButton aria-label="Close chat" onClick={onClose}>
           <CloseIcon />

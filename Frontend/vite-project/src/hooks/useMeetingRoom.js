@@ -28,6 +28,8 @@ export default function useMeetingRoom(roomId) {
       toggleAudio: () => clientRef.current?.toggleAudio(),
       toggleVideo: () => clientRef.current?.toggleVideo(),
       toggleScreen: () => clientRef.current?.toggleScreen(),
+      toggleHand: () => clientRef.current?.toggleHand(),
+      sendReaction: (emoji) => clientRef.current?.sendReaction(emoji),
       sendMessage: (text) => clientRef.current?.sendMessage(text) ?? false,
       clearMediaError: () => clientRef.current?.clearMediaError(),
     }),
