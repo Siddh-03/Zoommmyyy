@@ -1,5 +1,60 @@
-* {
-  margin: 0;
-  padding: 0;
+:root {
+  --bg: #0e1018;
+  --surface: #161926;
+  --surface-raised: #1f2335;
+  --line: rgba(255, 255, 255, 0.09);
+  --text: #ecedf3;
+  --muted: #a0a6ba;
+  --accent: #ffa23f;
+  --accent-ink: #1b1203;
+  --violet: #8e8cff;
+  --danger: #f2545b;
+  --success: #46d39a;
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+img,
+video {
+  max-width: 100%;
+}
+
+/* One visible focus style for keyboard users across the whole app. */
+:focus-visible {
+  outline: 2px solid var(--violet);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: rgba(255, 162, 63, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,5 +1,6 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/auth";
+import PageLoader from "./PageLoader";
 
 // Renders its children for signed-in users and sends everyone else to /auth.
 export default function RequireAuth({ children }) {
@@ -7,7 +8,7 @@ export default function RequireAuth({ children }) {
   const location = useLocation();
 
   if (loading) {
-    return <div>Loading...</div>;
+    return <PageLoader label="Checking your session" />;
   }
 
   if (!user) {
