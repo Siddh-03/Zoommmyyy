@@ -1,77 +1,81 @@
+import crypto from "node:crypto";
 import httpStatus from "http-status";
-import bcrypt, { hash } from "bcrypt";
+import bcrypt from "bcrypt";
 import User from "../models/user.model.js";
 import Meeting from "../models/meeting.model.js";
-import crypto from "crypto";
-import jwt from "jsonwebtoken"; 
+
+const isNonEmptyString = (value) =>
+  typeof value === "string" && value.trim().length > 0;
 
 const getMe = async (req, res) => {
-  try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return res.status(401).json({ message: "No token provided, authorization denied." });
-    }
-    const token = authHeader.split(" ")[1];
-
-    const user = await User.findOne({ token: token }).select("-password");
-
-    if (!user) {
-      return res.status(404).json({ message: "User not found for this token." });
-    }
-    
-    res.status(200).json({ user });
-  } catch (error) {
-    res.status(500).json({ message: "Server error.", error: error.message });
-  }
+  const { _id, name, username } = req.user;
+  res.status(httpStatus.OK).json({ user: { _id, id: _id, name, username } });
 };
 
 const login = async (req, res) => {
-  const { username, password } = req.body;
-  if (!username || !password) {
+  const { username, password } = req.body || {};
+  if (!isNonEmptyString(username) || !isNonEmptyString(password)) {
     return res
       .status(httpStatus.BAD_REQUEST)
       .json({ message: "Username or Password missing" });
   }
   try {
-    const user = await User.findOne({ username });
+    const user = await User.findOne({ username: username.trim() });
     if (!user) {
       return res
         .status(httpStatus.NOT_FOUND)
         .json({ message: "User doesn't exist Please sign up" });
     }
-    let isPasswordCorrect = await bcrypt.compare(password, user.password);
-    if (isPasswordCorrect) {
-      let token = crypto.randomBytes(20).toString("hex");
-      user.token = token;
-      await user.save();
-      return res.status(httpStatus.OK).json({
-        token: token,
-        user: { id: user._id, name: user.name, username: user.username },
-      });
-    } else {
+    const isPasswordCorrect = await bcrypt.compare(password, user.password);
+    if (!isPasswordCorrect) {
       return res
         .status(httpStatus.UNAUTHORIZED)
         .json({ message: "Incorrect password or username" });
     }
+
+    const token = crypto.randomBytes(20).toString("hex");
+    user.token = token;
+    await user.save();
+    return res.status(httpStatus.OK).json({
+      token,
+      user: { id: user._id, name: user.name, username: user.username },
+    });
   } catch (e) {
-    return res.status(500).json({ message: `Something went wrong...! ${e}` });
+    return res
+      .status(httpStatus.INTERNAL_SERVER_ERROR)
+      .json({ message: `Something went wrong...! ${e.message}` });
   }
 };
 
 const register = async (req, res) => {
-  const { name, username, password } = req.body;
+  const { name, username, password } = req.body || {};
+  if (
+    !isNonEmptyString(name) ||
+    !isNonEmptyString(username) ||
+    !isNonEmptyString(password)
+  ) {
+    return res
+      .status(httpStatus.BAD_REQUEST)
+      .json({ message: "Name, username and password are required" });
+  }
+  if (password.length < 6) {
+    return res
+      .status(httpStatus.BAD_REQUEST)
+      .json({ message: "Password must be at least 6 characters long" });
+  }
+
   try {
-    const existingUser = await User.findOne({ username });
+    const existingUser = await User.findOne({ username: username.trim() });
     if (existingUser) {
       return res
-        .status(httpStatus.FOUND)
+        .status(httpStatus.CONFLICT)
         .json({ message: "User already Exists!" });
     }
 
     const hashedPass = await bcrypt.hash(password, 10);
     const newUser = new User({
-      name: name,
-      username: username,
+      name: name.trim(),
+      username: username.trim(),
       password: hashedPass,
     });
 
@@ -80,62 +84,67 @@ const register = async (req, res) => {
       .status(httpStatus.CREATED)
       .json({ message: "User created successfully!" });
   } catch (e) {
-    res.json({ message: `Something went wrong ${e}` });
+    // Two requests racing for the same username end up here.
+    if (e?.code === 11000) {
+      return res
+        .status(httpStatus.CONFLICT)
+        .json({ message: "User already Exists!" });
+    }
+    res
+      .status(httpStatus.INTERNAL_SERVER_ERROR)
+      .json({ message: `Something went wrong ${e.message}` });
   }
 };
 
 const getUserHistory = async (req, res) => {
   try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return res.status(401).json({ message: "Authorization token required." });
-    }
-    const token = authHeader.split(" ")[1];
-
-    const user = await User.findOne({ token });
-    if (!user) {
-      return res.status(404).json({ message: "User not found for this token." });
-    }
-
-    const meetings = await Meeting.find({ user_id: user.username });
-    res.status(200).json(meetings);
+    const meetings = await Meeting.find({ user_id: req.user.username }).sort({
+      date: -1,
+    });
+    res.status(httpStatus.OK).json(meetings);
   } catch (e) {
-    res.status(500).json({ message: `Something went wrong: ${e}` });
+    res
+      .status(httpStatus.INTERNAL_SERVER_ERROR)
+      .json({ message: `Something went wrong: ${e.message}` });
   }
 };
 
-
 const addToHistory = async (req, res) => {
-  const { meetingCode } = req.body;
-  try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return res.status(401).json({ message: "Authorization token required." });
-    }
-    const token = authHeader.split(" ")[1];
-    const user = await User.findOne({ token });
-    if (!user) {
-      return res.status(404).json({ message: "User not found for this token." });
-    }
+  const { meetingCode } = req.body || {};
+  if (!isNonEmptyString(meetingCode)) {
+    return res
+      .status(httpStatus.BAD_REQUEST)
+      .json({ message: "Meeting code is required." });
+  }
 
+  try {
+    const code = meetingCode.trim();
     const existingMeeting = await Meeting.findOne({
-      user_id: user.username,
-      meetingCode: meetingCode,
+      user_id: req.user.username,
+      meetingCode: code,
     });
 
     if (existingMeeting) {
-      return res.status(200).json({ message: "Meeting already in history." });
+      // Joining again moves the meeting back to the top of the history.
+      existingMeeting.date = new Date();
+      await existingMeeting.save();
+      return res
+        .status(httpStatus.OK)
+        .json({ message: "Meeting already in history." });
     }
 
     const newMeeting = new Meeting({
-      user_id: user.username,
-      meetingCode: meetingCode,
+      user_id: req.user.username,
+      meetingCode: code,
     });
     await newMeeting.save();
-    res.status(201).json({ message: "Meeting added to history successfully." });
-
+    res
+      .status(httpStatus.CREATED)
+      .json({ message: "Meeting added to history successfully." });
   } catch (e) {
-    res.status(500).json({ message: `Something went wrong: ${e}` });
+    res
+      .status(httpStatus.INTERNAL_SERVER_ERROR)
+      .json({ message: `Something went wrong: ${e.message}` });
   }
 };
 
