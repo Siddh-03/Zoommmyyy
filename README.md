@@ -1,6 +1,6 @@
 # 🎥 Zoommmyyy - Video Conferencing Platform
 
-A full-stack video conferencing application inspired by Zoom, built with modern web technologies for seamless real-time communication.
+A full-stack video conferencing application that runs entirely in the browser. Share a meeting code, check your camera in the lobby, and talk.
 
 ## 🚀 Live Demo
 
@@ -8,46 +8,58 @@ A full-stack video conferencing application inspired by Zoom, built with modern 
 
 ## 📋 Features
 
-- 🎥 **Real-time Video Conferencing** - High-quality video and audio communication
-- 💬 **Instant Messaging** - Chat functionality during meetings
-- 🔐 **User Authentication** - Secure login and registration system
-- 📱 **Responsive Design** - Works seamlessly across desktop and mobile devices
-- 🌐 **Real-time Communication** - Socket.IO powered live interactions
-- 🎨 **Modern UI** - Clean and intuitive interface built with Material-UI
+- 🎥 **Video and audio calls** - Peer-to-peer WebRTC calls between browsers, nothing to install
+- 🚪 **Lobby** - Camera preview and microphone / camera switches before you join
+- 🖥️ **Screen sharing** - The shared screen takes the stage, your microphone stays on
+- 💬 **In-call chat** - Side panel with unread badge
+- 🧑‍🤝‍🧑 **Adaptive layout** - One-to-one view, grid for groups, spotlight while someone presents
+- 🔐 **Accounts** - Register, sign in and stay signed in
+- 🕘 **Meeting history** - Every room you join while signed in is saved
+- 👤 **Guest access** - Anyone with a code or link can join without an account
+- 📱 **Responsive** - Works on desktop and phones
 
 ## 🛠️ Technology Stack
 
 ### Frontend
-- **React 19** - Latest React for building user interfaces
-- **Vite** - Fast build tool and development server
-- **Material-UI (MUI)** - Modern React component library
+- **React 19** with **Vite**
+- **Material UI (MUI)** and CSS modules
 - **React Router DOM** - Client-side routing
-- **Socket.IO Client** - Real-time bidirectional communication
+- **Socket.IO Client** - Signalling and chat
+- **WebRTC** - Audio, video and screen sharing
 - **Axios** - HTTP client for API requests
 
 ### Backend
-- **Node.js** - JavaScript runtime environment
-- **Express.js** - Web application framework
-- **Socket.IO** - Real-time communication library
-- **MongoDB** with **Mongoose** - Database and ODM
-- **JWT** - JSON Web Tokens for authentication
+- **Node.js** with **Express 5**
+- **Socket.IO** - Signalling relay and chat
+- **MongoDB** with **Mongoose**
 - **bcrypt** - Password hashing
-- **CORS** - Cross-Origin Resource Sharing
+- Random session tokens stored with the user (sent as `Authorization: Bearer <token>`)
 
 ## 📁 Project Structure
 
 ```
-zoommmyyy/
+Zoommmyyy/
 ├── Frontend/
 │   └── vite-project/
-│       ├── src/
 │       ├── public/
-│       ├── package.json
-│       └── vite.config.js
+│       └── src/
+│           ├── components/      # Brand, header, route guard, meeting UI
+│           ├── context/         # Auth context and provider
+│           ├── hooks/           # useMeetingRoom
+│           ├── lib/             # meetingClient (WebRTC + signalling)
+│           ├── pages/           # Landing, Authentication, Home, History, VideoComponent
+│           ├── styles/          # CSS modules
+│           ├── utils/
+│           ├── environment.js   # Backend URL
+│           └── theme.js         # MUI theme
 └── Backend/
+    ├── config/
+    │   └── origins.js           # Allowed CORS origins
     ├── controllers/
     │   ├── socketManager.js
     │   └── user.controller.js
+    ├── middleware/
+    │   └── auth.js
     ├── models/
     ├── routes/
     ├── app.js
@@ -57,16 +69,16 @@ zoommmyyy/
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Node.js (v18 or higher)
+- Node.js (v18.11 or higher)
 - MongoDB (local or cloud instance)
-- npm or yarn package manager
+- npm
 
 ### Installation
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/Siddh-03/zoommmyyy.git
-   cd zoommmyyy
+   git clone https://github.com/Siddh-03/Zoommmyyy.git
+   cd Zoommmyyy
    ```
 
 2. **Backend Setup**
@@ -83,13 +95,30 @@ zoommmyyy/
 
 ### Configuration
 
-1. **Environment Variables**
-   Create a `.env` file in the Backend directory:
-   ```env
-   PORT=3000
-   MONGO_URI=mongodb://localhost:27017/Zooom_db
-   JWT_SECRET=your_jwt_secret_key
-   ```
+**Backend** - create `Backend/.env` (see `Backend/.env.example`):
+
+```env
+PORT=3000
+MONGO_URI=mongodb://localhost:27017/Zooom_db
+CLIENT_URL=http://localhost:5173
+```
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `PORT` | Port the server listens on | `3000` |
+| `MONGO_URI` | MongoDB connection string | `mongodb://localhost:27017/Zooom_db` |
+| `CLIENT_URL` | Origins allowed to call the API and open sockets, comma separated | `https://zoommmyyy.onrender.com` and `http://localhost:5173` |
+
+**Frontend** - create `Frontend/vite-project/.env` (see `.env.example`):
+
+```env
+VITE_API_URL=http://localhost:3000
+```
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `VITE_API_URL` | Backend base URL for the REST API | `https://zoommmyyy-backend.onrender.com` |
+| `VITE_SOCKET_URL` | Socket.IO server, only if it differs from the API host | value of `VITE_API_URL` |
 
 ### Running the Application
 
@@ -107,25 +136,39 @@ zoommmyyy/
    ```
    Frontend will run on `http://localhost:5173`
 
+Camera and microphone access needs a secure context: `localhost` works, any other host must be served over HTTPS.
+
 ## 📊 API Endpoints
 
-### User Routes
-- `POST /api/v1/users/register` - User registration
-- `POST /api/v1/users/login` - User authentication
-- `GET /api/v1/users/profile` - Get user profile
+Base path: `/api/v1/users`
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `POST` | `/register` | - | Create an account (`name`, `username`, `password`) |
+| `POST` | `/login` | - | Sign in, returns `{ token, user }` |
+| `GET` | `/me` | Bearer | Current user for a stored token |
+| `POST` | `/add_to_activity` | Bearer | Save a meeting code to the history (`meetingCode`) |
+| `GET` | `/get_all_activity` | Bearer | Meeting history, newest first |
+
+`GET /health` returns `{ "status": "ok" }`.
 
 ### Socket Events
-- Real-time video/audio streaming
-- Chat messaging
-- User presence tracking
-- Room management
+
+| Event | Direction | Payload | Description |
+| --- | --- | --- | --- |
+| `join-call` | client → server | `roomId` | Enter a room |
+| `all-users` | server → client | `socketId[]` | People already in the room |
+| `user-joined` | server → room | `socketId` | Someone entered |
+| `user-left` | server → room | `socketId` | Someone left |
+| `signal` | both | `toId / fromId, message` | WebRTC offers, answers, ICE candidates and participant state |
+| `chat-message` | both | `text, sender, roomId / socketId` | Chat |
 
 ## 🔧 Available Scripts
 
 ### Backend
-- `npm start` - Start production server
-- `npm run dev` - Start development server with nodemon
-- `npm run prod` - Start with PM2 process manager
+- `npm start` - Start the server
+- `npm run dev` - Start with automatic restarts (`node --watch`)
+- `npm run prod` - Start with PM2 (requires PM2 to be installed)
 
 ### Frontend
 - `npm run dev` - Start development server
@@ -136,9 +179,20 @@ zoommmyyy/
 ## 🌐 Deployment
 
 The application is deployed on Render:
-- **Frontend**: Deployed as a static site
-- **Backend**: Deployed as a web service
+- **Frontend**: Static site built from `Frontend/vite-project` (`npm run build`, publish `dist`)
+- **Backend**: Web service running `npm start` in `Backend`
 - **Database**: MongoDB Atlas (cloud)
+
+Notes:
+- The static site needs a rewrite rule from `/*` to `/index.html`, otherwise opening a meeting link such as `/meet/my-room` directly returns a 404.
+- Set `CLIENT_URL` on the backend if the frontend is served from another origin.
+- `VITE_API_URL` is read at build time.
+
+## ⚠️ Limitations
+
+- Calls are a peer-to-peer mesh, so they work best for small groups.
+- Only a public STUN server is configured. Participants behind strict firewalls may need a TURN server to connect.
+- Chat messages are not stored and disappear when the call ends.
 
 ## 🤝 Contributing
 
@@ -156,12 +210,6 @@ This project is licensed under the ISC License.
 
 **Siddharth**
 - GitHub: [@Siddh-03](https://github.com/Siddh-03)
-
-## 🙏 Acknowledgments
-
-- Inspired by Zoom's video conferencing platform
-- Built with modern web development best practices
-- Utilizes cutting-edge technologies for optimal performance
 
 ---
 
