@@ -86,6 +86,18 @@ export const AuthProvider = ({ children }) => {
     return client.post("/add_to_activity", { meetingCode }, { headers });
   }, []);
 
+  const removeFromHistory = useCallback(async (id) => {
+    const headers = authHeaders();
+    if (!headers) throw new Error("Not signed in.");
+    return client.delete(`/activity/${encodeURIComponent(id)}`, { headers });
+  }, []);
+
+  const clearHistory = useCallback(async () => {
+    const headers = authHeaders();
+    if (!headers) throw new Error("Not signed in.");
+    return client.delete("/activity", { headers });
+  }, []);
+
   const value = useMemo(
     () => ({
       user,
@@ -96,6 +108,8 @@ export const AuthProvider = ({ children }) => {
       logout,
       getHistoryOfUser,
       addToHistory,
+      removeFromHistory,
+      clearHistory,
     }),
     [
       user,
@@ -105,6 +119,8 @@ export const AuthProvider = ({ children }) => {
       logout,
       getHistoryOfUser,
       addToHistory,
+      removeFromHistory,
+      clearHistory,
     ]
   );
 
